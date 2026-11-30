@@ -11,6 +11,8 @@ Komunikace s uživatelem, texty v UI i komentáře v kódu jsou **česky**. Kach
 | `powershell_kachna_v2.cmd` | Spouštěč v2 pro dvojklik (skrytá konzole, `-ExecutionPolicy Bypass`, `-STA`, Windows PowerShell 5.1). Parametr `ladeni` = viditelná konzole. |
 | `tests/Test-KachnaV2.ps1` | Testy v2 bez Windows/WPF (běží i v `pwsh` na Linuxu). |
 | `tests/Measure-KachnaV2.ps1` | Měření spotřeby běžící kachny (CPU čas a paměť za interval, jen Windows). |
+| `tools/Build-KachnaRelease.ps1` | Sestaví release do `dist/`: kopie `.ps1` a `.cmd` + `Kachna.exe` přes ps2exe (jen Windows PowerShell 5.1). |
+| `.github/workflows/release.yml` | GitHub Actions: testy → sestavení → release `vX.Y.Z` (push do `main`, když release pro verzi chybí; u PR jen artefakt). |
 | `kvak.wav` (volitelný) | Když leží vedle skriptu, přehraje se místo vygenerovaného kváknutí. V repozitáři není. |
 | `powershell_kachna.ps1` | Původní v1. **Neměnit**, pokud o to uživatel výslovně nepožádá. |
 | `linux_kachna*.sh` | Linuxová verze (bash). Uživatel teď pracuje jen s PowerShell verzí – neměnit bez požádání. |
@@ -24,6 +26,11 @@ Komunikace s uživatelem, texty v UI i komentáře v kódu jsou **česky**. Kach
 - **Při každé změně programu verzi ručně zvyš** (ve stejném commitu): oprava nebo drobná úprava = třetí číslo
   (2.7.0 → 2.7.1), nová funkce = druhé číslo a třetí na nulu (2.7.1 → 2.8.0), první číslo jen u zásadní přestavby.
   Změny jen v testech, README nebo CLAUDE.md verzi nemění.
+- **Release** vzniká automaticky z `$config.Version` (tag `vX.Y.Z`), jakmile se změna programu se zvýšenou verzí dostane do `main`.
+  Bez zvýšení verze nový release nevznikne. Release obsahuje `Kachna.exe`, `powershell_kachna_v2.ps1` a `.cmd`.
+- **Kachna.exe** (ps2exe, `-noConsole -STA`): hostitel je `PS2EXEHost`, `$PSScriptRoot` je prázdný. `Get-ExePath` → `$state.ExePath`;
+  zástupce pak spouští samotné exe (`New-Shortcut -Target`) a `kvak.wav` se hledá vedle exe. Write-Warning/Error se v exe
+  ukáže jako okno se zprávou.
 
 ## Konvence souborů (hlídají je testy)
 

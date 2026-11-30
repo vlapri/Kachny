@@ -22,6 +22,13 @@ This project was created just for my and my colleagues' amusement at work. It ex
 
 ### PowerShell v2 (doporučeno / recommended)
 
+Nejjednodušší je stáhnout **Kachna.exe** z posledního [release](https://github.com/vlapri/Kachny/releases/latest) a spustit ji dvojklikem.
+Exe není podepsané, Windows SmartScreen proto může při prvním spuštění varovat („Další informace“ → „Přesto spustit“).
+(The easiest way: download **Kachna.exe** from the latest [release](https://github.com/vlapri/Kachny/releases/latest) and double-click it.
+The exe is not signed, so SmartScreen may warn on first run: "More info" → "Run anyway".)
+
+Nebo skript (Or the script):
+
 1. Stáhněte oba soubory do stejné složky (Download both files into the same folder):
    [powershell_kachna_v2.ps1](./powershell_kachna_v2.ps1?raw=true) a (and) [powershell_kachna_v2.cmd](./powershell_kachna_v2.cmd?raw=true)
 2. Spusťte dvojklikem na `powershell_kachna_v2.cmd`. (Double-click `powershell_kachna_v2.cmd`.)
@@ -120,6 +127,14 @@ Spotřebu běžící kachny (procesor a paměť) změří ve Windows (Measure th
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\Measure-KachnaV2.ps1 -IntervalSec 30 -Count 10
 ```
 
+
+## Release
+
+Release vzniká automaticky (GitHub Actions, `.github/workflows/release.yml`): po pushi do `main` se zvýšenou verzí
+(`$config.Version`) proběhnou testy, `tools/Build-KachnaRelease.ps1` sestaví `Kachna.exe` (ps2exe) a vznikne release `vX.Y.Z`
+se soubory `Kachna.exe`, `powershell_kachna_v2.ps1` a `powershell_kachna_v2.cmd`.
+(Releases are created automatically: after a push to `main` with a new version, the tests run, `Kachna.exe` is built with ps2exe
+and a release `vX.Y.Z` with the exe and the script is published.)
 
 ## Buy Me A Coffee
    

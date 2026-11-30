@@ -66,7 +66,7 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, Sys
 # Nastavení
 # ---------------------------------------------------------------------------
 $config = @{
-    Version              = '2.7.0'    # verze programu: zvýšit ručně při každé změně (oprava = 3. číslo, novinka = 2. číslo)
+    Version              = '2.7.1'    # verze programu: zvýšit ručně při každé změně (oprava = 3. číslo, novinka = 2. číslo)
     Speeds               = [ordered]@{ 'Pomalá' = 8; 'Normální' = 15; 'Rychlá' = 35 }  # rychlost chůze v DIP za sekundu
     DefaultSpeed         = 'Normální' # odpovídá rychlosti v1 (5 px každých 350 ms = 14,3 px/s)
     LegsBaseSpeed        = 15         # při této rychlosti nohy kmitají jednou za sekundu (jako ve v1)
@@ -1489,7 +1489,8 @@ function Start-Sound {
     $player = $state.Players[$state.Character]
     if ($null -eq $player) {
         if ($PSVersionTable.PSEdition -eq 'Core') { Add-Type -AssemblyName System.Windows.Extensions }   # SoundPlayer v PS 7
-        $file = if ($character.WaveFile) { Join-Path $PSScriptRoot $character.WaveFile } else { '' }
+        $folder = if ($state.ExePath) { Split-Path -Parent $state.ExePath } else { $PSScriptRoot }   # Kachna.exe nemá $PSScriptRoot
+        $file = if ($character.WaveFile -and $folder) { Join-Path $folder $character.WaveFile } else { '' }
         if ($file -and (Test-Path -LiteralPath $file)) {
             $player = New-Object System.Media.SoundPlayer $file
         } else {
@@ -1508,12 +1509,13 @@ function Get-SpecialFolder {
 }
 
 function New-Shortcut {
-    # Zástupce .lnk přes COM objekt WScript.Shell (bez kompilace C#), spouští Windows PowerShell 5.1.
-    param([string]$Path, [string]$Arguments, [string]$Icon, [string]$WorkingDirectory)
+    # Zástupce .lnk přes COM objekt WScript.Shell (bez kompilace C#), spouští Windows PowerShell 5.1 (nebo Target = Kachna.exe).
+    param([string]$Path, [string]$Arguments, [string]$Icon, [string]$WorkingDirectory, [string]$Target = '')
     $shell = New-Object -ComObject WScript.Shell
     try {
         $link = $shell.CreateShortcut($Path)
-        $link.TargetPath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        if (-not $Target) { $Target = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe' }
+        $link.TargetPath = $Target
         $link.Arguments = $Arguments
         $link.WorkingDirectory = $WorkingDirectory
         $link.WindowStyle = 7   # minimalizovaně (konzoli pak skryje -WindowStyle Hidden)
@@ -2623,6 +2625,13 @@ function Reset-Setting {
     Show-Speech 'Nastavení je zase výchozí.'
 }
 
+function Get-ExePath {
+    # Kachna.exe (release na GitHubu, zkompilovaná ps2exe): hostitel PowerShellu je samotné exe -> jeho cesta, jinak ''.
+    param([string]$HostName, [string]$ProcessPath)
+    if ($HostName -eq 'PS2EXEHost') { return $ProcessPath }
+    return ''
+}
+
 function Get-ShortcutArgument {
     # Parametry powershell.exe pro zástupce: skrytá konzole, STA (WPF), bez ExecutionPolicy a profilu.
     param([string]$Script)
@@ -2641,7 +2650,12 @@ function Add-Shortcut {
     if (-not (Test-Path -LiteralPath $icon)) {
         try { Save-DuckIcon $icon } catch { Write-Verbose "Kachna: ikonu nejde uložit: $_" }
     }
-    New-Shortcut -Path $path -Arguments (Get-ShortcutArgument $config.ShortcutScript) -Icon $icon -WorkingDirectory $config.SettingsDir
+    if ($state.ExePath) {
+        # Kachna.exe spouští sama sebe (bez PowerShellu a sdílené složky)
+        New-Shortcut -Path $path -Target $state.ExePath -Arguments '' -Icon $icon -WorkingDirectory $config.SettingsDir
+    } else {
+        New-Shortcut -Path $path -Arguments (Get-ShortcutArgument $config.ShortcutScript) -Icon $icon -WorkingDirectory $config.SettingsDir
+    }
     return $true
 }
 
@@ -2912,6 +2926,7 @@ $state = @{
     Motion          = 'None'      # běžící animace okna: None / Walk / Fall / HopUp
     MotionId        = 0           # číslo poslední animace (Completed nahrazené animace se ignoruje)
     WalkGoal        = 'Edge'      # cíl chůze: Edge / Entry / Food / Cursor
+    ExePath         = ''          # cesta ke Kachna.exe, když běží zkompilovaná (Get-ExePath), jinak ''
     WalkTarget      = 0.0
     WalkFromX       = 0.0
     Paused          = $false
@@ -2988,6 +3003,7 @@ $state = @{
     Remember        = $false      # Pamatovat si nastavení (soubor v $config.SettingsDir)
     PreferredCharacter = ''       # zapamatovaná postava pro start (Import-Setting)
 }
+$state.ExePath = Get-ExePath $Host.Name (Get-Process -Id $PID).Path
 
 # Nohy a tělo: storyboardy v kódu (ne v XAML), aby šly zastavit (Stop), zrychlit podle chůze a omezit snímky.
 # Každá postava má svoje (nohy se posouvají o LegShift, trup tučňáka se kolébá, tělo pomalu mění odstín jako ve v1); Set-Character
