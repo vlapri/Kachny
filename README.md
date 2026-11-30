@@ -136,6 +136,11 @@ se soubory `Kachna.exe`, `powershell_kachna_v2.ps1` a `powershell_kachna_v2.cmd`
 (Releases are created automatically: after a push to `main` with a new version, the tests run, `Kachna.exe` is built with ps2exe
 and a release `vX.Y.Z` with the exe and the script is published.)
 
+## Licence (License)
+
+Projekt je šířen pod licencí [GNU General Public License v3.0](./LICENSE).
+(This project is licensed under the [GNU General Public License v3.0](./LICENSE).)
+
 ## Buy Me A Coffee
    
 [!["Buy Me A Coffee"](https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png)](https://www.buymeacoffee.com/vlapri)

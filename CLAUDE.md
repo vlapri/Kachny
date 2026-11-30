@@ -16,6 +16,7 @@ Komunikace s uživatelem, texty v UI i komentáře v kódu jsou **česky**. Kach
 | `kvak.wav` (volitelný) | Když leží vedle skriptu, přehraje se místo vygenerovaného kváknutí. V repozitáři není. |
 | `powershell_kachna.ps1` | Původní v1. **Neměnit**, pokud o to uživatel výslovně nepožádá. |
 | `linux_kachna*.sh` | Linuxová verze (bash). Uživatel teď pracuje jen s PowerShell verzí – neměnit bez požádání. |
+| `LICENSE` | GNU GPL v3.0 (oficiální text beze změn). |
 | `*.gif`, `coffee_qr.png`, `postavy.png` | Obrázky pro README. |
 | `%USERPROFILE%\Kachna\` (u uživatele) | `nastaveni.json` (Pamatovat si nastavení), `kachna.ico`, zástupce `Kachna.lnk`. Zástupce se při startu vytvoří i v nabídce Start (pokud chybí), na ploše z menu. Spouští `ShortcutScript` = `\\192.168.10.250\verejna$\Scripts\kachna2.ps1`. |
 
