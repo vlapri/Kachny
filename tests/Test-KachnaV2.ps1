@@ -25,6 +25,8 @@ $v2Path = Join-Path $RepoRoot 'powershell_kachna_v2.ps1'
 $v1Path = Join-Path $RepoRoot 'powershell_kachna.ps1'
 $cmdPath = Join-Path $RepoRoot 'powershell_kachna_v2.cmd'
 $measurePath = Join-Path $RepoRoot 'tests/Measure-KachnaV2.ps1'
+$buildPath = Join-Path $RepoRoot 'tools/Build-KachnaRelease.ps1'
+$workflowPath = Join-Path $RepoRoot '.github/workflows/release.yml'
 
 $script:passed = 0
 $script:failed = 0
@@ -178,6 +180,10 @@ Assert-True (Test-Path $measurePath) 'tests/Measure-KachnaV2.ps1 (měření spot
 $v2Text = Test-FileConvention $v2Path 'v2'
 Assert-True (-not [regex]::IsMatch($v2Text, '__[A-Z0-9_]+__')) 'v2 neobsahuje nevyplněné zástupné značky'
 $null = Test-FileConvention $measurePath 'měřicí skript'
+$null = Test-FileConvention $buildPath 'sestavení releasu'
+Assert-True (Test-Path $workflowPath) '.github/workflows/release.yml (release s Kachna.exe) existuje'
+$workflowText = [System.IO.File]::ReadAllText($workflowPath)
+Assert-True ($workflowText.Contains('tools\Build-KachnaRelease.ps1') -and $workflowText.Contains('Test-KachnaV2.ps1') -and $workflowText.Contains('Kachna.exe')) 'release: testy, sestavení a Kachna.exe ve workflow'
 $null = Test-FileConvention $PSCommandPath 'test'
 
 $cmdBytes = [System.IO.File]::ReadAllBytes($cmdPath)
@@ -200,6 +206,7 @@ Assert-True ($v2.Errors.Count -eq 0) "v2 nemá syntaktické chyby ($($v2.Errors.
 $v2.Errors | ForEach-Object { Write-Host "          $($_.Extent.StartLineNumber): $($_.Message)" -ForegroundColor Red }
 Assert-True ($v1.Errors.Count -eq 0) 'v1 nemá syntaktické chyby'
 Assert-True ($measure.Errors.Count -eq 0) 'měřicí skript nemá syntaktické chyby'
+Assert-True ((Get-ScriptAst $buildPath).Errors.Count -eq 0) 'sestavení releasu nemá syntaktické chyby'
 $ps7Only = @($v2.Ast.FindAll({
             param($n)
             $n -is [System.Management.Automation.Language.TernaryExpressionAst] -or
@@ -639,9 +646,9 @@ $config.SettingsDir = Join-Path $testDir 'Kachna'
 $shortcutLog = New-Object System.Collections.ArrayList
 function Get-SpecialFolder { param([string]$Name) Join-Path $testDir $Name }
 function New-Shortcut {
-    param([string]$Path, [string]$Arguments, [string]$Icon, [string]$WorkingDirectory)
+    param([string]$Path, [string]$Arguments, [string]$Icon, [string]$WorkingDirectory, [string]$Target = '')
     Set-Content -LiteralPath $Path -Value $Arguments
-    [void]$shortcutLog.Add([pscustomobject]@{ Path = $Path; Arguments = $Arguments; Icon = $Icon; WorkingDirectory = $WorkingDirectory })
+    [void]$shortcutLog.Add([pscustomobject]@{ Path = $Path; Arguments = $Arguments; Icon = $Icon; WorkingDirectory = $WorkingDirectory; Target = $Target })
 }
 function Save-DuckIcon { param([string]$Path) Set-Content -LiteralPath $Path -Value 'ikona' }
 function Set-FrameRate { param($Storyboard, [int]$Fps) $Storyboard.Fps = $Fps }
@@ -1778,12 +1785,20 @@ Assert-True ($shortcutLog.Count -eq 2) 'další start: zástupci už jsou, nic s
 Remove-Item $start
 Initialize-Shortcut
 Assert-True ($shortcutLog.Count -eq 3 -and (Test-Path $start)) 'smazaný zástupce v nabídce Start se při startu vytvoří znovu'
+Assert-True ($shortcutLog[0].Target -eq '') 'skript: zástupce spouští Windows PowerShell (výchozí cíl)'
+# Kachna.exe (release, ps2exe): zástupce spouští přímo exe bez parametrů
+Assert-True ((Get-ExePath 'PS2EXEHost' 'C:\Programy\Kachna.exe') -eq 'C:\Programy\Kachna.exe' -and (Get-ExePath 'ConsoleHost' 'C:\Windows\powershell.exe') -eq '') 'Get-ExePath: cesta jen u zkompilované kachny (PS2EXEHost)'
+$state.ExePath = 'C:\Programy\Kachna.exe'
+Remove-Item $start
+Initialize-Shortcut
+Assert-True ($shortcutLog[-1].Target -eq 'C:\Programy\Kachna.exe' -and $shortcutLog[-1].Arguments -eq '' -and $shortcutLog[-1].Icon -like '*kachna.ico') 'Kachna.exe: zástupce v nabídce Start spouští samotné exe'
+$state.ExePath = ''
 $desktop = Join-Path (Get-SpecialFolder 'Desktop') 'Kachna.lnk'
 Assert-True (-not (Test-Path $desktop)) 'na plochu se sám nevytváří'
 Invoke-Menu 'Nastavení', 'Vytvořit zástupce na ploše'
-Assert-True ((Test-Path $desktop) -and $shortcutLog.Count -eq 4 -and $ui.SpeechText.Text -eq 'Zástupce je na ploše!') "menu: zástupce na ploše ('$($ui.SpeechText.Text)')"
+Assert-True ((Test-Path $desktop) -and $shortcutLog.Count -eq 5 -and $ui.SpeechText.Text -eq 'Zástupce je na ploše!') "menu: zástupce na ploše ('$($ui.SpeechText.Text)')"
 Invoke-Menu 'Nastavení', 'Vytvořit zástupce na ploše'
-Assert-True ($shortcutLog.Count -eq 4 -and $ui.SpeechText.Text -eq 'Zástupce na ploše už je.') "podruhé: '$($ui.SpeechText.Text)'"
+Assert-True ($shortcutLog.Count -eq 5 -and $ui.SpeechText.Text -eq 'Zástupce na ploše už je.') "podruhé: '$($ui.SpeechText.Text)'"
 function New-Shortcut { throw 'COM není k dispozici' }
 Remove-Item $desktop
 Invoke-Menu 'Nastavení', 'Vytvořit zástupce na ploše'
@@ -1792,9 +1807,9 @@ Remove-Item $start
 Initialize-Shortcut
 Assert-True $true 'chyba zástupce při startu se jen přeskočí'
 function New-Shortcut {
-    param([string]$Path, [string]$Arguments, [string]$Icon, [string]$WorkingDirectory)
+    param([string]$Path, [string]$Arguments, [string]$Icon, [string]$WorkingDirectory, [string]$Target = '')
     Set-Content -LiteralPath $Path -Value $Arguments
-    [void]$shortcutLog.Add([pscustomobject]@{ Path = $Path; Arguments = $Arguments; Icon = $Icon; WorkingDirectory = $WorkingDirectory })
+    [void]$shortcutLog.Add([pscustomobject]@{ Path = $Path; Arguments = $Arguments; Icon = $Icon; WorkingDirectory = $WorkingDirectory; Target = $Target })
 }
 
 # ===========================================================================
@@ -1923,7 +1938,7 @@ $pssa = Get-Module -ListAvailable -Name PSScriptAnalyzer | Select-Object -First 
 if (-not $pssa -and $env:KACHNA_PSSA) { $pssa = $env:KACHNA_PSSA }
 if ($pssa) {
     Import-Module $pssa -ErrorAction Stop
-    foreach ($path in $v2Path, $measurePath) {
+    foreach ($path in $v2Path, $measurePath, $buildPath) {
         $findings = @(Invoke-ScriptAnalyzer -Path $path -Severity Error, Warning)
         $findings | ForEach-Object { Write-Host "          $($_.Line): $($_.RuleName) - $($_.Message)" -ForegroundColor Yellow }
         Assert-True ($findings.Count -eq 0) "$(Split-Path -Leaf $path) bez chyb a varování PSScriptAnalyzeru ($($findings.Count))"

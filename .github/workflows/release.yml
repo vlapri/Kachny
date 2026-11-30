@@ -1,0 +1,76 @@
+# Release kachny: testy -> Kachna.exe (ps2exe) -> GitHub release se soubory ke stažení.
+# - push do main se změnou programu: když release pro verzi z $config.Version ještě není, vytvoří ho (tag vX.Y.Z).
+#   Nový release tedy vznikne po zvýšení verze, další commity se stejnou verzí release nemění.
+# - pull request: jen testy a sestavení (soubory jsou ke stažení jako artefakt běhu, release nevzniká).
+# - ruční spuštění (Actions -> Release -> Run workflow): stejně jako push do main.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - powershell_kachna_v2.ps1
+      - powershell_kachna_v2.cmd
+      - tools/Build-KachnaRelease.ps1
+      - .github/workflows/release.yml
+  pull_request:
+    paths:
+      - powershell_kachna_v2.ps1
+      - powershell_kachna_v2.cmd
+      - tests/**
+      - tools/Build-KachnaRelease.ps1
+      - .github/workflows/release.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Testy (PowerShell 7)
+        shell: pwsh
+        run: ./tests/Test-KachnaV2.ps1
+
+      - name: Sestavení (Kachna.exe přes ps2exe ve Windows PowerShellu 5.1)
+        id: build
+        shell: powershell
+        run: .\tools\Build-KachnaRelease.ps1 -OutDir dist
+
+      - name: Soubory jako artefakt běhu
+        uses: actions/upload-artifact@v4
+        with:
+          name: kachna-${{ steps.build.outputs.version }}
+          path: dist/
+
+      - name: Release
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.build.outputs.version }}
+        run: |
+          $tag = "v$env:VERSION"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $tag už existuje, nic se nemění (pro nový release zvyš verzi v `$config.Version)."
+            exit 0
+          }
+          $notes = @(
+            "## Ke stažení (Download)"
+            ""
+            "- **Kachna.exe** - spustit dvojklikem, nic dalšího není potřeba (run by double-click)."
+            "- **powershell_kachna_v2.ps1** + **powershell_kachna_v2.cmd** - skript; oba soubory do jedné složky a spustit .cmd (script; put both in one folder and run the .cmd)."
+            ""
+            "Kachna.exe není podepsaná, Windows SmartScreen může při prvním spuštění varovat: *Další informace -> Přesto spustit*."
+            "(The exe is not signed; SmartScreen may warn on first run: *More info -> Run anyway*.)"
+          ) -join "`n"
+          gh release create $tag dist/Kachna.exe dist/powershell_kachna_v2.ps1 dist/powershell_kachna_v2.cmd `
+            --target $env:GITHUB_SHA --title "Kachna $env:VERSION" --notes $notes --generate-notes
